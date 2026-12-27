@@ -1,0 +1,180 @@
+{
+  "schema": "tokensave-weekly-trend/1",
+  "runs": [
+    {
+      "date": "2026-12-27T16:04:22Z",
+      "status": "not_compared",
+      "passed": true,
+      "core": "72006cde58ce64340f2bffab12009e8a8c85f0ca",
+      "mcp": "00c8d692a13166fb04601a7a07e32bd6d798f5f0",
+      "cpu": "AMD EPYC 7763 64-Core Processor",
+      "metrics": {
+        "index/cold_index_p50_us": {
+          "value": 1197435.762,
+          "change_pct": null,
+          "regression": false
+        },
+        "index/edges": {
+          "value": 17772.0,
+          "change_pct": null,
+          "regression": false
+        },
+        "index/edit_sync_p50_us": {
+          "value": 173864.329,
+          "change_pct": null,
+          "regression": false
+        },
+        "index/files": {
+          "value": 143.0,
+          "change_pct": null,
+          "regression": false
+        },
+        "index/index_size_bytes": {
+          "value": 23764992.0,
+          "change_pct": null,
+          "regression": false
+        },
+        "index/nodes": {
+          "value": 7017.0,
+          "change_pct": null,
+          "regression": false
+        },
+        "index/noop_sync_p50_us": {
+          "value": 93025.637,
+          "change_pct": null,
+          "regression": false
+        },
+        "index/post_index_rss_bytes": {
+          "value": 86884352.0,
+          "change_pct": null,
+          "regression": false
+        },
+        "mcp/direct_handler/tokensave_callers_p50_us": {
+          "value": 443.516,
+          "change_pct": null,
+          "regression": false
+        },
+        "mcp/direct_handler/tokensave_context_p50_us": {
+          "value": 2128.0040000000004,
+          "change_pct": null,
+          "regression": false
+        },
+        "mcp/direct_handler/tokensave_files_p50_us": {
+          "value": 163.454,
+          "change_pct": null,
+          "regression": false
+        },
+        "mcp/direct_handler/tokensave_node_p50_us": {
+          "value": 38.172,
+          "change_pct": null,
+          "regression": false
+        },
+        "mcp/direct_handler/tokensave_search_p50_us": {
+          "value": 725.1,
+          "change_pct": null,
+          "regression": false
+        },
+        "mcp/mcp_inprocess_roundtrip/tokensave_callers_p50_us": {
+          "value": 2446.187,
+          "change_pct": null,
+          "regression": false
+        },
+        "mcp/mcp_inprocess_roundtrip/tokensave_context_p50_us": {
+          "value": 4339.914000000001,
+          "change_pct": null,
+          "regression": false
+        },
+        "mcp/mcp_inprocess_roundtrip/tokensave_files_p50_us": {
+          "value": 1824.53,
+          "change_pct": null,
+          "regression": false
+        },
+        "mcp/mcp_inprocess_roundtrip/tokensave_node_p50_us": {
+          "value": 1725.5949999999998,
+          "change_pct": null,
+          "regression": false
+        },
+        "mcp/mcp_inprocess_roundtrip/tokensave_search_p50_us": {
+          "value": 2655.275,
+          "change_pct": null,
+          "regression": false
+        },
+        "mcp/mcp_stdio_roundtrip/tokensave_callers_p50_us": {
+          "value": 2522.297,
+          "change_pct": null,
+          "regression": false
+        },
+        "mcp/mcp_stdio_roundtrip/tokensave_context_p50_us": {
+          "value": 4322.763,
+          "change_pct": null,
+          "regression": false
+        },
+        "mcp/mcp_stdio_roundtrip/tokensave_files_p50_us": {
+          "value": 1940.846,
+          "change_pct": null,
+          "regression": false
+        },
+        "mcp/mcp_stdio_roundtrip/tokensave_node_p50_us": {
+          "value": 1797.919,
+          "change_pct": null,
+          "regression": false
+        },
+        "mcp/mcp_stdio_roundtrip/tokensave_search_p50_us": {
+          "value": 2758.614,
+          "change_pct": null,
+          "regression": false
+        },
+        "retrieval/empty: How are async tasks or background work spawned?": {
+          "value": 0.0,
+          "change_pct": null,
+          "regression": false
+        },
+        "retrieval/empty: How are errors defined, wrapped, and propagated?": {
+          "value": 0.0,
+          "change_pct": null,
+          "regression": false
+        },
+        "retrieval/empty: How are public API surfaces exposed (HTTP endpoints, library exports, or CLI commands)?": {
+          "value": 0.0,
+          "change_pct": null,
+          "regression": false
+        },
+        "retrieval/empty: How are tests organized and what test harness is used?": {
+          "value": 0.0,
+          "change_pct": null,
+          "regression": false
+        },
+        "retrieval/empty: How does the build wire up dependencies and initialize state?": {
+          "value": 0.0,
+          "change_pct": null,
+          "regression": false
+        },
+        "retrieval/empty: How is configuration loaded at startup?": {
+          "value": 0.0,
+          "change_pct": null,
+          "regression": false
+        },
+        "retrieval/empty: How is data persisted to disk or to a database?": {
+          "value": 0.0,
+          "change_pct": null,
+          "regression": false
+        },
+        "retrieval/empty: How is the main entry point organized?": {
+          "value": 0.0,
+          "change_pct": null,
+          "regression": false
+        },
+        "retrieval/empty: Where are command-line arguments parsed and dispatched?": {
+          "value": 0.0,
+          "change_pct": null,
+          "regression": false
+        },
+        "retrieval/empty: Where is logging or diagnostic output emitted?": {
+          "value": 0.0,
+          "change_pct": null,
+          "regression": false
+        }
+      }
+    }
+  ]
+}
