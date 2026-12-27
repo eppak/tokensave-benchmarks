@@ -17,6 +17,7 @@
 //! standard input, output and error, and no key of the operator.
 
 use std::ffi::OsStr;
+use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -174,6 +175,56 @@ impl Sandbox {
         self
     }
 
+    fn mount_args(&self, program: &Path) -> Vec<OsString> {
+        let mut args = ["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"]
+            .map(OsString::from)
+            .to_vec();
+        let mut bind = |option: &str, path: &Path| {
+            if path.exists() {
+                args.push(option.into());
+                args.push(path.as_os_str().to_owned());
+                args.push(path.as_os_str().to_owned());
+            }
+        };
+        for path in &self.readable {
+            bind("--ro-bind", path);
+        }
+        bind("--ro-bind", &pinned(program));
+        for path in &self.writable {
+            bind("--bind", path);
+        }
+        args
+    }
+
+    /// Arguments for a stdio child inside an already guarded outer sandbox.
+    #[cfg(all(test, target_os = "linux"))]
+    pub(super) fn nested_stdio_args(
+        &self,
+        program: &Path,
+        env: &IsolatedEnv,
+        cwd: &Path,
+    ) -> PilotResult<Vec<OsString>> {
+        if self.confinement != Confinement::Bubblewrap || self.network {
+            return Err("a nested stdio child requires strict offline confinement".into());
+        }
+        let mut args = ["--unshare-all", "--new-session", "--clearenv"]
+            .map(OsString::from)
+            .to_vec();
+        args.extend(self.mount_args(program));
+        for (name, value) in env.env_vars() {
+            args.extend(["--setenv".into(), name.into(), value.into()]);
+        }
+        args.extend([
+            "--setenv".into(),
+            "PATH".into(),
+            "/usr/bin:/bin".into(),
+            "--chdir".into(),
+            cwd.as_os_str().to_owned(),
+            "--".into(),
+        ]);
+        Ok(args)
+    }
+
     /// A command that can use only the allowed paths and its own program.
     /// Arguments and variables that are added to it go to the program. Its output
     /// is discarded unless the caller asks for it.
@@ -201,20 +252,8 @@ impl Sandbox {
         if self.network {
             command.arg("--share-net");
         }
-        command.args(["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"]);
-        let mut bind = |option: &str, path: &Path| {
-            if path.exists() {
-                command.arg(option).args([path, path]);
-            }
-        };
-        for path in &self.readable {
-            bind("--ro-bind", path);
-        }
-        bind("--ro-bind", &pinned(Path::new(program)));
-        for path in &self.writable {
-            bind("--bind", path);
-        }
         command
+            .args(self.mount_args(Path::new(program)))
             .arg("--chdir")
             .arg(cwd)
             .arg("--")

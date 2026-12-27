@@ -82,7 +82,7 @@ const CODEX_FLAGS: &[&str] = &[
 
 /// Consume the expected events in order. Never print or persist the stream,
 /// thread IDs, tool results, prompts or answers.
-fn answer(bytes: &[u8], arm: Arm) -> PilotResult<String> {
+pub(super) fn answer(bytes: &[u8], arm: Arm) -> PilotResult<String> {
     let mut lines = std::str::from_utf8(bytes)?.lines();
     let mut next = |kind, item| -> PilotResult<Value> {
         let event: Value = serde_json::from_str(lines.next().ok_or("short Codex stream")?)?;
