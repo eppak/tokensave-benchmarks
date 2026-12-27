@@ -102,6 +102,19 @@ async fn codex_uses_only_the_offline_fixture() -> PilotResult<()> {
         let baseline = Baseline::keep(cwd, &revision, confinement)?;
         let codex_home = home.root().join("codex");
         fs::create_dir(&codex_home)?;
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&codex_home, fs::Permissions::from_mode(0o700))?;
+        let marker = codex_home.join("private-marker");
+        fs::write(&marker, "marker only")?;
+        let mut permissions = format!(
+            "default_permissions = \"trial\"\n[permissions.trial.filesystem]\n\
+             \":minimal\" = \"read\"\n\":workspace_roots\" = \"read\"\n\
+             {codex:?} = \"read\"\n{codex_home:?} = \"deny\"\n\
+             [shell_environment_policy]\ninherit = \"none\"\n[shell_environment_policy.set]\n\
+             PATH = \"/usr/bin:/bin\"\nTOKENSAVE_TELEMETRY = \"off\"\nDO_NOT_TRACK = \"1\"\n\
+             TOKENSAVE_UPDATE_CHECK = \"off\"\nTOKENSAVE_AUTO_INIT = \"0\"\n\
+             TOKENSAVE_SKIP_AGENT_MAINTENANCE = \"1\"\nHOME = {:?}\nUSERPROFILE = {:?}\n",
+            home.home, home.home);
         let tmp = home.root().join("temporary");
         fs::create_dir(&tmp)?;
         let mut sandbox = Sandbox::new(confinement, &home, cwd).read(&codex);
@@ -111,15 +124,24 @@ async fn codex_uses_only_the_offline_fixture() -> PilotResult<()> {
                 .output()?;
             assert!(init.status.success() && cwd.join(".tokensave").is_dir());
             sandbox = sandbox.read(&server);
-            let config = toml::toml! {
-                [mcp_servers.tokensave]
-                command = (server.to_str().ok_or("invalid server path")?)
-                args = ["serve"]
-                required = true
-                enabled_tools = ["tokensave_search"]
-            };
-            fs::write(codex_home.join("config.toml"), toml::to_string(&config)?)?;
+            permissions = permissions.replace("[shell_environment_policy]", &format!(
+                "{server:?} = \"read\"\n{:?} = \"write\"\n{:?} = \"write\"\n[shell_environment_policy]",
+                home.home, cwd.join(".tokensave")));
+            permissions.push_str(&format!(
+                "[mcp_servers.tokensave]\ncommand = {codex:?}\nargs = [\"sandbox\", \"-P\", \"trial\", \"--\", {server:?}, \"serve\"]\n\
+                 required = true\nenabled_tools = [\"tokensave_search\"]\nenv_vars = [\"CODEX_HOME\"]\n"));
         }
+        fs::write(codex_home.join("config.toml"), permissions)?;
+        let mut probe = sandbox.command(&codex, &home, cwd);
+        probe.env_remove("RUSTUP_HOME").env("CODEX_HOME",&codex_home)
+            .env("TMPDIR",&tmp).env("TEMP",&tmp).env("TMP",&tmp)
+            .env("CODEX_CANARY","fake-marker")
+            .args(["sandbox","-P","trial","--","/bin/sh","-c",
+                "test -r src/lib.rs && test ! -r \"$1\" && test -z \"$CODEX_CANARY\"", "probe"])
+            .arg(&marker).stdout(Stdio::piped()).stderr(Stdio::piped());
+        let result = sandbox.output(probe, Duration::from_secs(30)).await?.ok_or("probe timed out")?;
+        assert!(result.status.success(),"canary failed: {}",String::from_utf8_lossy(&result.stderr));
+        eprintln!("synthetic canary under {arm:?}: ok");
         let foreign = [
             ("runner", env::current_exe()?),
             ("operator home", setup.home.join(".tokensave/config.toml")),
@@ -142,8 +164,6 @@ async fn codex_uses_only_the_offline_fixture() -> PilotResult<()> {
                 "--ignore-rules",
                 "--no-subagents",
                 "--json",
-                "--sandbox",
-                "read-only",
                 "--model",
                 "offline-fixture",
                 "-c",
@@ -155,9 +175,12 @@ async fn codex_uses_only_the_offline_fixture() -> PilotResult<()> {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         let output = sandbox
-            .output(command, Duration::from_secs(30))
+            .output(command, Duration::from_secs(60))
             .await?
             .ok_or("mock timed out")?;
+        if !output.status.success() {
+            eprintln!("offline CLI failed: {}",String::from_utf8_lossy(&output.stderr));
+        }
         assert!(
             output.status.success(),
             "offline Codex control failed for {arm:?}"
