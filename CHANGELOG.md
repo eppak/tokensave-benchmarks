@@ -11,10 +11,10 @@ No benchmark release has been tagged yet. The changes below are on `main`.
 
 ### Added
 
-- **Checked figures for the task mix.** `tokensave-bench agent aggregate` calculates the figures of
-  `AGGREGATE.md` from the trial records of the runs in `mix.json`, and a test fails if the page no
-  longer matches them. This corrects one figure: without the two caller searches, the cost ratio is
-  0.84, not 0.85 (Refs #107).
+- **Checked figures for the task mix.** `tokensave-bench agent aggregate` calculates the tables of
+  `AGGREGATE.md` and its interval over tasks from the trial records of the runs in `mix.json`, and a
+  test fails if these numbers on the page no longer match. This corrects one figure: without the two
+  caller searches, the cost ratio is 0.84, not 0.85 (Refs #107).
 
 ### Fixed
 

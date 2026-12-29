@@ -83,14 +83,16 @@ the sum of the mean costs, and the expected correct answers are the sum of the p
 answer divides the two. Failed trials count with their cost. No trials are pooled, so a task with fewer pairs has the
 same weight.
 
-The intervals come from a bootstrap: 10,000 times, draw the pairs of each task again with replacement and repeat the
+The ratio of a single task is the geometric mean of its paired cost ratios, with a t interval.
+
+The intervals of the mix come from a bootstrap: 10,000 times, draw the pairs of each task again with replacement and repeat the
 calculation, then take the 2.5% and 97.5% points. The interval over tasks is a t interval on the eight mean logarithms
 of the cost ratio. All of it is descriptive. The comparisons are not corrected for their number, and apart
 from adding the eighth task, no rule was fixed in advance for the mix.
 
-The text of this page is written by hand. Its figures come from the trial records of the runs in
-[`mix.json`](mix.json), and a test fails if a table or the interval over tasks no longer matches them. To calculate
-them again:
+This page is written by hand. A test checks the numbers in the three tables and the interval over tasks against the
+trial records of the runs in [`mix.json`](mix.json). It does not check the other figures or the other columns. To
+calculate the checked figures:
 
 ```bash
 tokensave-bench agent aggregate --runs benchmarks/agent-pilot/runs.json --mix benchmarks/agent-pilot/mix.json

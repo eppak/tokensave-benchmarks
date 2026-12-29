@@ -58,14 +58,29 @@ fn row<'a>(page: &'a str, start: &str) -> &'a str {
         .unwrap_or_else(|| panic!("the page has no row that starts with {start:?}"))
 }
 
-/// A bootstrap bound depends on the random draws, so it may differ by one in the
-/// last printed digit. Everything else must be as printed.
-fn assert_row(page: &str, generated: &str, start: &str, cells: usize, bootstrap: &[usize]) {
+/// How far a printed number may be from the calculated one. A bootstrap bound
+/// depends on the random draws, so it may differ by one in its last printed digit.
+const EXACT: f64 = 1e-9;
+const HUNDREDTH: f64 = 0.0101;
+const TENTH: f64 = 0.1001;
+
+fn assert_row(
+    page: &str,
+    generated: &str,
+    start: &str,
+    cells: usize,
+    bootstrap: &[usize],
+    tolerance: f64,
+) {
     let printed = numbers(row(page, start), cells);
     let current = numbers(row(generated, start), cells);
     assert_eq!(printed.len(), current.len(), "{start}: {current:?}");
     for (i, (a, b)) in printed.iter().zip(&current).enumerate() {
-        let allowed = if bootstrap.contains(&i) { 0.0101 } else { 1e-9 };
+        let allowed = if bootstrap.contains(&i) {
+            tolerance
+        } else {
+            EXACT
+        };
         assert!(
             (a - b).abs() <= allowed,
             "{start}: the page has {a}, the records give {b} (number {i} of the row). \
@@ -82,38 +97,21 @@ fn published_page_matches_the_records() {
     let page = fs::read_to_string(root.join("AGGREGATE.md")).unwrap();
 
     // Cost in dollars of both setups, then the ratio and its bounds.
-    assert_row(&page, &generated, "| **Cost** |", 3, &[3, 4]);
-    assert_row(
-        &page,
-        &generated,
-        "| Expected correct answers |",
-        3,
-        &[5, 6],
-    );
-    assert_row(
-        &page,
-        &generated,
-        "| **Cost per correct answer** |",
-        3,
-        &[3, 4],
-    );
-    assert_row(
-        &page,
-        &generated,
-        "| Agent time, without building the index |",
-        3,
-        &[],
-    );
+    assert_row(&page, &generated, "| **Cost** |", 3, &[3, 4], HUNDREDTH);
+    let correct = "| Expected correct answers |";
+    assert_row(&page, &generated, correct, 3, &[5, 6], TENTH);
+    let per_correct = "| **Cost per correct answer** |";
+    assert_row(&page, &generated, per_correct, 3, &[3, 4], HUNDREDTH);
+    let time = "| Agent time, without building the index |";
+    assert_row(&page, &generated, time, 3, &[], EXACT);
     for task in &report.tasks {
-        assert_row(&page, &generated, &format!("| [`{}`]", task.task), 4, &[]);
+        let start = format!("| [`{}`]", task.task);
+        assert_row(&page, &generated, &start, 4, &[], EXACT);
     }
     // Ratio and bounds of the cost, then of the cost per correct answer.
-    assert_row(&page, &generated, "| All 8 tasks |", 2, &[1, 2, 4, 5]);
-    for subset in [
-        "| Without `worktree-config`",
-        "| Without the 2 caller searches",
-    ] {
-        assert_row(&page, &generated, subset, 2, &[1, 2, 4, 5]);
+    for mix in std::iter::once(&report.mix).chain(&report.subsets) {
+        let start = format!("| {} |", mix.label);
+        assert_row(&page, &generated, &start, 2, &[1, 2, 4, 5], HUNDREDTH);
     }
     let over_tasks = report.over_tasks.unwrap();
     assert!(
