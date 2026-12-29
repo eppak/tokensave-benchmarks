@@ -38,7 +38,7 @@ second result depends on single tasks, and neither shows a saving for coding wor
 |---|---:|---:|
 | All 8 tasks | 0.75 (0.70 to 0.81) | 0.80 (0.68 to 0.96) |
 | Without `worktree-config`, the task added last | 0.78 (0.72 to 0.84) | 0.85 (0.68 to 1.05) |
-| Without the 2 caller searches | 0.85 (0.78 to 0.92) | 1.00 (0.79 to 1.26) |
+| Without the 2 caller searches | 0.84 (0.78 to 0.92) | 1.00 (0.79 to 1.26) |
 
 - **Without the caller searches, a cost saving remains, but none per correct answer.** Fewer answers were correct
   with TokenSave in those six tasks (2.9 instead of 3.4), a difference that is within chance.
@@ -88,4 +88,13 @@ calculation, then take the 2.5% and 97.5% points. The interval over tasks is a t
 of the cost ratio. All of it is descriptive. The comparisons are not corrected for their number, and apart
 from adding the eighth task, no rule was fixed in advance for the mix.
 
-This page was calculated from the listed records with a one-off script. No command generates it and no test checks it.
+The text of this page is written by hand. Its figures come from the trial records of the runs in
+[`mix.json`](mix.json), and a test fails if a table or the interval over tasks no longer matches them. To calculate
+them again:
+
+```bash
+tokensave-bench agent aggregate --runs benchmarks/agent-pilot/runs.json --mix benchmarks/agent-pilot/mix.json
+```
+
+The bootstrap has a fixed seed. A bound that rests on random draws may differ from the command by 0.01 (0.1 for
+correct answers).
