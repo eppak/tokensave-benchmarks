@@ -365,16 +365,16 @@ fn median_ms(times: &[Duration]) -> Option<f64> {
     stats::median(&milliseconds)
 }
 
-/// The files to edit, in an order chosen by the seed.
-async fn edited_files(
-    runner: &Runner,
+/// The indexed files to edit, in an order chosen by the seed. A sync cannot
+/// see a change to a file that the index skips, such as one over its size limit.
+fn edited_files(
     project: &Path,
+    indexed: &[String],
     extensions: &[String],
     seed: u64,
 ) -> Result<Vec<PathBuf>, String> {
-    let listed = runner.git(project, &["ls-files", "-z"]).await?;
-    let mut files: Vec<PathBuf> = listed
-        .split_terminator('\0')
+    let mut files: Vec<PathBuf> = indexed
+        .iter()
         .map(|name| project.join(name))
         .filter(|path| {
             let extension = path.extension().and_then(|extension| extension.to_str());
@@ -383,7 +383,7 @@ async fn edited_files(
         })
         .collect();
     if files.is_empty() {
-        return Err(format!("no tracked file has one of {extensions:?}"));
+        return Err(format!("no indexed file has one of {extensions:?}"));
     }
     stats::shuffle(&mut files, seed);
     Ok(files)
@@ -440,7 +440,10 @@ async fn measure(args: &SyncGrowthArgs) -> Result<Report, String> {
     let mut fresh = runner.index(&source, "fresh", &commits[0]).await?;
     let names = database::symbol_names(&database_of(&fresh), SYMBOLS, args.seed).await?;
     let files = match args.workload {
-        Workload::Edits => edited_files(&runner, &project, &args.extensions, args.seed).await?,
+        Workload::Edits => {
+            let indexed = database::indexed_files(&database_of(&fresh)).await?;
+            edited_files(&project, &indexed, &args.extensions, args.seed)?
+        }
         Workload::History => Vec::new(),
     };
 

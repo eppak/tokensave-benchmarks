@@ -660,9 +660,9 @@ tokensave-bench sync-growth --external-bin /path/to/tokensave \
 ```
 
 - `--workload edits` (the default) adds a blank first or last line to a file,
-  renames it or deletes it, syncs, undoes the change and syncs again. The files
-  at each checkpoint are the ones first indexed, so all growth is overhead. A
-  sync that reports no changed file stops the run.
+  renames it or deletes it, syncs, undoes the change and syncs again. It edits
+  only indexed files. The files at each checkpoint are the ones first indexed,
+  so all growth is overhead. A sync that reports no changed file stops the run.
 - `--workload history` replays the last `--steps` commits along the first
   parent, and builds a fresh index at each checkpoint. The checkout needs that
   much history.

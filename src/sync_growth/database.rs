@@ -228,6 +228,17 @@ pub(super) async fn graph_difference(
     })
 }
 
+/// Paths of the indexed files, relative to the project, in order.
+pub(super) async fn indexed_files(path: &Path) -> Result<Vec<String>, String> {
+    let copy = snapshot(path).await?;
+    let sql = "SELECT path FROM files ORDER BY path";
+    let mut files = Vec::new();
+    for row in rows(&copy.connection, sql).await? {
+        files.push(text(&row, 0)?);
+    }
+    Ok(files)
+}
+
 /// Names of up to `count` functions and methods, chosen by `seed`.
 pub(super) async fn symbol_names(
     path: &Path,

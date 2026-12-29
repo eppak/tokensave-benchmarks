@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use super::checkpoints;
 use super::database::{compacted_bytes, footprint, graph_difference, ObjectSize};
 use super::edit::EditKind;
+use super::edited_files;
 use super::largest_growth;
 use super::no_branch_databases;
 use super::sync_changes;
@@ -279,4 +280,18 @@ async fn a_clone_has_one_branch_and_no_remote() {
         .await
         .unwrap();
     assert_eq!(refs.trim(), format!("refs/heads/{BRANCH}"));
+}
+
+#[test]
+fn only_indexed_files_with_a_wanted_extension_are_edited() {
+    let dir = tempfile::tempdir().unwrap();
+    for name in ["a.rs", "too-large.rs", "b.md"] {
+        std::fs::write(dir.path().join(name), "").unwrap();
+    }
+    // The index holds no row for the file that is over its size limit.
+    let indexed = ["a.rs", "b.md", "gone.rs"].map(str::to_owned);
+
+    let files = edited_files(dir.path(), &indexed, &["rs".to_owned()], 1).unwrap();
+
+    assert_eq!(files, [dir.path().join("a.rs")]);
 }
