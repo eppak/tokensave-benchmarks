@@ -9,7 +9,7 @@ use regex::Regex;
 
 use super::score::{Found, CUT};
 use crate::isolation::IsolatedEnv;
-use crate::plugin_hooks::isolated;
+use crate::plugin_hooks;
 use crate::process;
 
 /// What the commands returned, in rank order, and the size of that text.
@@ -155,7 +155,7 @@ pub(super) async fn words(checkout: &Checkout<'_>, query: &str) -> Result<Native
         .map(|path| (path, path.to_lowercase().replace(['_', '-'], "")))
         .collect();
     let mut files: BTreeMap<String, FileMatch> = BTreeMap::new();
-    let mut bytes = 0;
+    let mut bytes = listed.len();
     for word in keywords(query) {
         let rows = grep(checkout, &["-c"], &word).await?;
         let in_text: Vec<(&str, u64)> = rows
@@ -169,7 +169,7 @@ pub(super) async fn words(checkout: &Checkout<'_>, query: &str) -> Result<Native
             .filter(|(_, plain)| plain.contains(word.as_str()))
             .map(|(path, _)| *path)
             .collect();
-        bytes += rows.len() + in_path.iter().map(|path| path.len() + 1).sum::<usize>();
+        bytes += rows.len();
         let containing: BTreeSet<&str> = in_text
             .iter()
             .map(|(path, _)| *path)
@@ -233,7 +233,7 @@ async fn git(
     args: &[&str],
     pattern: Option<&str>,
 ) -> Result<String, String> {
-    let mut command = isolated(checkout.iso, checkout.root, Path::new("git"));
+    let mut command = plugin_hooks::isolated(checkout.iso, checkout.root, Path::new("git"));
     command.args(["-c", "core.quotepath=off"]).args(args);
     if let Some(pattern) = pattern {
         command.arg("-e").arg(pattern);
@@ -586,6 +586,19 @@ mod tests {
             .map(|found| found.path.as_str())
             .collect();
         assert_eq!(paths, ["src/line_buffer.rs", "src/a.rs", "src/b.rs"]);
+
+        // Without a match, the commands still print the list of files.
+        let none = words(&checkout, "absent").await.expect("search");
+        let listed = "src/a.rs\nsrc/b.rs\nsrc/line_buffer.rs\n";
+        assert!(none.results.is_empty());
+        assert_eq!((none.bytes, none.kept_bytes), (listed.len(), 0));
+
+        // The list is counted once, and a match in a path prints nothing.
+        let one = words(&checkout, "holder").await.expect("search");
+        assert_eq!(one.bytes, listed.len() + "src/line_buffer.rs:1\n".len());
+        let in_path = words(&checkout, "linebuffer").await.expect("search");
+        assert_eq!(in_path.results.len(), 1);
+        assert_eq!(in_path.bytes, listed.len());
 
         let scope = ["src/b".to_owned()];
         checkout.scope = &scope;

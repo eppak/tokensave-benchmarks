@@ -21,7 +21,8 @@ use serde_json::{json, Value};
 
 use crate::isolation::IsolatedEnv;
 use crate::manifest;
-use crate::plugin_hooks::{check_out, checked, isolated};
+use crate::plugin_hooks;
+use crate::stats;
 use crate::stdio_mcp::StdioMcp;
 use score::{Answers, Found, Level, Score, Target};
 
@@ -363,7 +364,7 @@ async fn measure(
     }
     let mut measured = measurement(tool, query, &first.unwrap_or_default())?;
     times.sort_by(f64::total_cmp);
-    measured.latency_ms = crate::stats::percentile(&times, 50.0);
+    measured.latency_ms = stats::percentile(&times, 50.0);
     measured.unstable = unstable;
     if tool == Tool::Search {
         match search_bytes(server, query).await {
@@ -388,12 +389,12 @@ async fn run_repo(
     let iso = &IsolatedEnv::new("balanced")?;
     let root = iso.root().join(&repo.name);
     let source = args.sources.as_ref().map(|path| path.join(&repo.name));
-    check_out(iso, &root, source.as_deref(), &repo.url, &repo.commit).await?;
-    let indexed = checked(iso, &root, binary, &["init", "--no-git-hook"]).await?;
+    plugin_hooks::check_out(iso, &root, source.as_deref(), &repo.url, &repo.commit).await?;
+    let indexed = plugin_hooks::checked(iso, &root, binary, &["init", "--no-git-hook"]).await?;
     let indexed = indexed.lines().last().unwrap_or_default().trim().to_owned();
     let project = Project { iso, repo, root };
 
-    let mut command = isolated(iso, &project.root, binary);
+    let mut command = plugin_hooks::isolated(iso, &project.root, binary);
     command.stderr(Stdio::null());
     let mut server = StdioMcp::spawn(command, &project.root, false)?;
     server
@@ -430,10 +431,14 @@ async fn execute(args: SearchQualityArgs) -> Result<bool> {
     let binary = args.binary.canonicalize()?;
     let iso = IsolatedEnv::new("balanced")?;
     // Only a `tokensave-bench` binary describes its build.
-    let tested_build = checked(&iso, iso.root(), &binary, &["info"])
+    let tested_build = plugin_hooks::checked(&iso, iso.root(), &binary, &["info"])
         .await
         .ok()
         .and_then(|info| serde_json::from_str::<Value>(&info).ok());
+    let version = plugin_hooks::checked(&iso, iso.root(), &binary, &["--version"])
+        .await
+        .ok()
+        .map(|version| version.trim().to_owned());
 
     let mut repositories = Vec::new();
     let mut datasets = Vec::new();
@@ -463,7 +468,7 @@ async fn execute(args: SearchQualityArgs) -> Result<bool> {
     let failed = measurements.iter().filter(|m| m.error.is_some()).count();
     let run = manifest::build_manifest(
         "search-quality",
-        manifest::detect_external_execution(&binary).await,
+        manifest::external_execution(&binary, version),
         None,
         None,
         "balanced",

@@ -9,7 +9,7 @@ use sha2::{Digest, Sha256};
 use super::score::Score;
 use super::{Measurement, Tool};
 use crate::manifest::RunManifest;
-use crate::stats::percentile;
+use crate::stats;
 
 const TOOLS: [Tool; 3] = [Tool::Search, Tool::Context, Tool::Native];
 
@@ -130,8 +130,8 @@ pub(super) fn summarize(measurements: &[Measurement]) -> Summary {
             queries: calls.len(),
             failed: calls.len() - done.len(),
             unstable: calls.iter().filter(|m| m.unstable).count(),
-            latency_p50_ms: percentile(&latencies, 50.0),
-            latency_p95_ms: percentile(&latencies, 95.0),
+            latency_p50_ms: stats::percentile(&latencies, 50.0),
+            latency_p95_ms: stats::percentile(&latencies, 95.0),
             mean_bytes,
             mean_kept_bytes: mean(done.iter().map(|m| m.kept_bytes as f64)),
             mean_estimated_tokens: mean_bytes / BYTES_PER_TOKEN,
@@ -196,6 +196,7 @@ pub(super) fn disclosures() -> Vec<String> {
         "The native baseline greps the source files of the repository's language: definitions of the name, then names containing it, then any mention. It is told when a name is a fragment and which type a qualified name belongs to. For a description it ranks files by the words of the query in their text and path, weighting rare words more. It is made stronger than plain grep: the filtering and ranking happen outside the commands.",
         "The native baseline was made stronger after a trial run on one repository and after the review.",
         "Mean bytes is the size of each response, or of everything the native commands printed. Kept bytes is, for the native search, only the lines that make its results: what one command that filtered and ranked by itself would print. An agent's real cost for it is between the two.",
+        "Every tool is cut to its first ten results before repeated and neutral ones are removed, and later results do not take their place. Coverage counts everything a tool returned, which for the native search on a name is not limited.",
         "Native results are locations. The reading that an agent does afterwards is not counted for any tool.",
         "File level counts each file once. tokensave_search returns ten symbols, which often name fewer than ten files, while the native search returns ten files. The native search looks only at files of the repository's language; TokenSave also returns documentation and configuration files.",
         "Definition level needs the name and the line of the definition. Where a tool reports only a first line, the definition can be up to 20 lines below it.",

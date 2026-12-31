@@ -5,7 +5,8 @@ use std::str::FromStr;
 
 use serde::Serialize;
 
-/// Results after this position are not scored.
+/// Results after this position are not scored. Every tool is cut here before
+/// repeated and neutral results are removed.
 pub(crate) const CUT: usize = 10;
 
 /// Lines that attributes, decorators or comments can put between the line that
@@ -95,6 +96,14 @@ fn closest(targets: &[Target], found: &Found, level: Level) -> Option<(u32, usiz
         .min()
 }
 
+/// Whether the result names a neutral definition that is closer than `answer`,
+/// the relevant one that it also matches. A neutral entry is one definition,
+/// also when files are counted.
+fn is_neutral(neutral: &[Target], found: &Found, answer: Option<(u32, usize)>) -> bool {
+    closest(neutral, found, Level::Symbol)
+        .is_some_and(|(far, _)| answer.is_none_or(|(near, _)| far < near))
+}
+
 /// The known answers of one query.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Answers {
@@ -128,7 +137,9 @@ pub(crate) struct Score {
     pub(crate) wrapper_above: bool,
 }
 
-/// Scores the first [`CUT`] results that count.
+/// Scores the first [`CUT`] results. Repeated and neutral ones among them do
+/// not count, and later results do not take their place: `tokensave_search`
+/// returns no more than [`CUT`], so no other tool can gain from a longer list.
 pub(crate) fn score(found: &[Found], answers: &Answers, level: Level) -> Score {
     let mut relevant = answers.relevant.clone();
     if level == Level::File {
@@ -141,17 +152,12 @@ pub(crate) fn score(found: &[Found], answers: &Answers, level: Level) -> Score {
         relevant: relevant.len(),
         ..Score::default()
     };
-    for result in found {
-        if score.returned == CUT {
-            break;
-        }
+    for result in found.iter().take(CUT) {
         if level == Level::File && seen_files.contains(result.path.as_str()) {
             continue;
         }
         let answer = closest(&relevant, result, level);
-        // A neutral entry is one definition, also when files are counted.
-        let neutral = closest(&answers.neutral, result, Level::Symbol);
-        if neutral.is_some_and(|(far, _)| answer.is_none_or(|(near, _)| far < near)) {
+        if is_neutral(&answers.neutral, result, answer) {
             continue;
         }
         if level == Level::File {
@@ -200,8 +206,13 @@ pub(crate) fn coverage(found: &[Found], answers: &Answers, level: Level) -> f64 
     }
     let hits: HashSet<usize> = found
         .iter()
-        .filter_map(|result| closest(&relevant, result, level))
-        .map(|(_, index)| index)
+        .filter_map(|result| {
+            let answer = closest(&relevant, result, level);
+            if is_neutral(&answers.neutral, result, answer) {
+                return None;
+            }
+            answer.map(|(_, index)| index)
+        })
         .collect();
     ratio(hits.len(), relevant.len())
 }
@@ -329,6 +340,25 @@ mod tests {
     }
 
     #[test]
+    fn cuts_the_results_before_removing_repeated_and_neutral_ones() {
+        let mut answers = answers(&["a.rs:100:run"]);
+        let mut found: Vec<Found> = (1..=10)
+            .map(|line| symbol("z.rs", "run", line, line))
+            .collect();
+        found.push(symbol("a.rs", "run", 100, 101));
+
+        let repeated = score(&found, &answers, Level::File);
+        assert_eq!((repeated.returned, repeated.hits), (1, 0));
+        assert!(close(repeated.recall_at_10, 0.0));
+        assert!(close(repeated.reciprocal_rank, 0.0));
+
+        answers.neutral = targets(&["z.rs:1|2|3|4|5|6|7|8|9|10:run"]);
+        let neutral = score(&found, &answers, Level::Symbol);
+        assert_eq!((neutral.returned, neutral.hits), (0, 0));
+        assert!(close(coverage(&found, &answers, Level::Symbol), 1.0));
+    }
+
+    #[test]
     fn reports_a_wrapper_that_ranks_before_the_answer() {
         let mut answers = answers(&["url.go:95:Format"]);
         answers.wrapper = targets(&["clone.go:245:remote"]);
@@ -392,9 +422,11 @@ mod tests {
         let mut found = symbol("a.py", "view", 4, 0);
         found.end = None;
 
+        let covered = coverage(std::slice::from_ref(&found), &answers, Level::Symbol);
         let score = score(&[found], &answers, Level::Symbol);
 
         assert_eq!((score.returned, score.hits), (0, 0));
+        assert!(close(covered, 0.0));
     }
 
     #[test]

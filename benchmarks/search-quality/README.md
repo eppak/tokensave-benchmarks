@@ -35,17 +35,19 @@ text form.
 
 ## Metrics
 
-A result is relevant when it names an expected definition (path, name and
-line) or, at file level, an expected file. Where a tool reports only a first
-line, the definition can be up to 20 lines below it. Only the first ten results
-are ranked. Precision, recall at 1, 5 and 10, F1, reciprocal rank and
+A result is relevant when it names an expected definition (path, name and line)
+or, at file level, an expected file. Where a tool reports only a first line,
+the definition can be up to 20 lines below it. Every tool is cut to its first
+ten results before repeated and neutral ones are removed, and later results do
+not take their place. Precision, recall at 1, 5 and 10, F1, reciprocal rank and
 top-result accuracy are averages over queries. Coverage is the share of answers
-named anywhere in a response. Queries without an answer count how many results
-each tool returns anyway. A failed call counts as no results.
+named anywhere in a response, with no cut. Queries without an answer count how
+many results each tool returns anyway. A failed call counts as no results.
 
 The report gives two sizes. `Mean bytes` is the whole response, or everything
-the native commands printed. `Kept bytes` is, for the native search, only the
-lines that make its results.
+the native commands printed, with the list of files that a description search
+reads. `Kept bytes` is, for the native search, only the lines that make its
+results.
 
 `neutral` entries count neither for nor against a tool: other definitions with
 the same name, such as fields and re-exports, and answers that are debatable.
